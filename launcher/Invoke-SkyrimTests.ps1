@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 <#
 .SYNOPSIS
-Runs a GameTest plugin's tests in the game through Mod Organizer 2 and prints the results.
+Runs the tests of a plugin built with the Skyrim Test Framework in the game through Mod Organizer 2 and prints the results.
 
 .DESCRIPTION
 MO2 and the game must be closed: an open MO2 refuses to run another profile. The tests run in a profile of their own, a copy of -BaseProfile with
@@ -33,7 +33,7 @@ param(
 	[Parameter(Mandatory)] [string]$Plugin,
 	[Parameter(Mandatory)] [string]$Mod,
 	[string]$Esp,
-	[string]$TestProfile = "GameTest",
+	[string]$TestProfile = "Skyrim Test Framework",
 	[string]$BaseProfile = "Default",
 	[string[]]$DisableMO2Plugins = @(),
 	[string]$Executable = "skse64_loader",
@@ -65,7 +65,7 @@ $MyGames = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "My Games\$Ga
 $Logs = Join-Path $MyGames "SKSE"
 $Results = Join-Path $Logs "$Plugin.results.json"
 $Request = Join-Path $Logs "$Plugin.request.json"
-$State = Join-Path $TestProfileDirectory "GameTest.state.json"
+$State = Join-Path $TestProfileDirectory "SkyrimTestFramework.state.json"
 $PluginKeys = @($DisableMO2Plugins | ForEach-Object { ($_ -replace ' ', '%20') + '\enabled' })
 
 # Sets the line of a key in MO2's settings, or adds it under [PluginPersistance]; with no line, removes it.

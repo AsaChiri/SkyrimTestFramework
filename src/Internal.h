@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-namespace GameTest::detail
+namespace SkyrimTestFramework::detail
 {
 	// The file name of the plugin's DLL, which names its request, its results and its test save.
 	const std::string& PluginName();

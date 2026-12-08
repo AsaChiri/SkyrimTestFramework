@@ -18,7 +18,7 @@
 
 // Catch2's test cases run on a thread of their own, the test thread, so that they can wait. They touch the game only in OnMain steps, which the
 // game's main thread runs, and make Catch2's assertions on the test thread.
-namespace GameTest
+namespace SkyrimTestFramework
 {
 	using Clock = std::chrono::steady_clock;
 	using namespace std::chrono_literals;

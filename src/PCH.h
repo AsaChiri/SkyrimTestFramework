@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include <GameTest/GameTest.h>
+#include <SkyrimTestFramework/SkyrimTestFramework.h>
 
 #include <nlohmann/json.hpp>
 

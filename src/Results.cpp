@@ -9,7 +9,7 @@
 
 // The results file lists every test of the plugin with its status and its checks. It is written again as each test starts and ends, so that it
 // shows how far a run got that crashed; the last has "finished".
-namespace GameTest::detail
+namespace SkyrimTestFramework::detail
 {
 	namespace
 	{
@@ -116,7 +116,7 @@ namespace GameTest::detail
 				m_preferences.shouldReportAllAssertions = true;
 			}
 
-			static std::string getDescription() { return "Writes GameTest's results file."; }
+			static std::string getDescription() { return "Writes the Skyrim Test Framework's results file."; }
 
 			void testRunStarting(const Catch::TestRunInfo& a_info) override
 			{
@@ -231,4 +231,4 @@ namespace GameTest::detail
 	}
 }
 
-CATCH_REGISTER_REPORTER("GameTest", GameTest::detail::Reporter)
+CATCH_REGISTER_REPORTER("SkyrimTestFramework", SkyrimTestFramework::detail::Reporter)

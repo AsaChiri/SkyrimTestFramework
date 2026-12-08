@@ -1,19 +1,19 @@
-# GameTest
+# Skyrim Test Framework
 
 Runs [Catch2](https://github.com/catchorg/Catch2) test cases inside Skyrim from an SKSE plugin built on CommonLibSSE-NG, and writes their results
-to a file. `launcher/Invoke-GameTests.ps1` starts such a run through Mod Organizer 2 and prints the results.
+to a file. `launcher/Invoke-SkyrimTests.ps1` starts such a run through Mod Organizer 2 and prints the results.
 
 ## Setting up
 
 - Add this repository to the plugin's, for example as a git submodule, and in CMake, after CommonLibSSE-NG:
-  `add_subdirectory(<this folder>)` and `target_link_libraries(<plugin> PRIVATE GameTest)`.
+  `add_subdirectory(<this folder>)` and `target_link_libraries(<plugin> PRIVATE SkyrimTestFramework)`.
 - Catch2 3 and nlohmann-json, with Catch2 built with `CATCH_CONFIG_NO_WINDOWS_SEH`, which the framework requires: in a vcpkg triplet,
   `if(PORT STREQUAL "catch2") list(APPEND VCPKG_CMAKE_CONFIGURE_OPTIONS -DCATCH_CONFIG_NO_WINDOWS_SEH=ON) endif()`.
-- The plugin registers `GameTest::OnMessage` with SKSE's messaging interface.
+- The plugin registers `SkyrimTestFramework::OnMessage` with SKSE's messaging interface.
 
 ## Tests
 
-A test is a `TEST_CASE` in any source file of the plugin, with `GameTest/GameTest.h`. Tags select tests; a tag that begins with a dot, such as
+A test is a `TEST_CASE` in any source file of the plugin, with `SkyrimTestFramework/SkyrimTestFramework.h`. Tags select tests; a tag that begins with a dot, such as
 `[.]`, disables a test: it runs only when a test spec names it or one of its tags. `SKIP()` skips a test while it runs.
 
 A test runs on the test thread and touches the game only in `OnMain` steps, which return what they compute; Catch2's assertions belong on the test

@@ -17,7 +17,7 @@
 #	error "Build Catch2 with CATCH_CONFIG_NO_WINDOWS_SEH: its SEH handling replaces the process's exception filter while a test runs."
 #endif
 
-namespace GameTest
+namespace SkyrimTestFramework
 {
 	namespace
 	{
@@ -189,7 +189,7 @@ namespace GameTest
 			try {
 				Catch::Session session;
 				ThrowStartupErrors();
-				std::vector<std::string> arguments{ pluginName, "--reporter", "GameTest", "--order", "decl" };
+				std::vector<std::string> arguments{ pluginName, "--reporter", "SkyrimTestFramework", "--order", "decl" };
 				for (auto& spec : RequestedTests()) {
 					arguments.push_back(std::move(spec));
 				}

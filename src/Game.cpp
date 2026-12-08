@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "Internal.h"
 
-namespace GameTest
+namespace SkyrimTestFramework
 {
 	namespace
 	{
