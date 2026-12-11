@@ -192,6 +192,9 @@ namespace SkyrimTestFramework
 
 		void Run()
 		{
+			// The display stays on and the computer awake while this thread runs: with the display off, the game draws a frame every few
+			// seconds, and its time nearly stops.
+			SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
 			try {
 				Catch::Session session;
 				ThrowStartupErrors();
