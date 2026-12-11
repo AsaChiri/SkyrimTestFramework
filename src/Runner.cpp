@@ -162,15 +162,21 @@ namespace SkyrimTestFramework
 			if (!WaitFor([] { return dataLoaded.load(); }, 20min)) {
 				throw Failure("the game's data didn't load");
 			}
+			OnMain([] {
+				detail::StartRecording();
+				return true;
+			});
 			if (!WaitOnMain([] { auto* ui = RE::UI::GetSingleton(); return ui && ui->IsMenuOpen(RE::MainMenu::MENU_NAME); }, 15min)) {
 				throw Failure("the main menu didn't open");
 			}
+			detail::CloseMessageBoxes();
 			std::this_thread::sleep_for(5s);
 			if (!save.empty()) {
 				detail::LoadGame(save);
 			} else {
 				detail::NewGameFromMainMenu(cell);
 			}
+			detail::MarkStart();
 		}
 
 		void Finish(const std::string& a_stoppedBecause)

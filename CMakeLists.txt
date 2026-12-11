@@ -11,10 +11,13 @@ find_package(nlohmann_json CONFIG REQUIRED)
 # Objects rather than a static library, so that the linker keeps the results reporter, which only Catch2's registry refers to.
 add_library(SkyrimTestFramework OBJECT
 	include/SkyrimTestFramework/SkyrimTestFramework.h
+	src/Dialogue.cpp
 	src/Game.cpp
 	src/Internal.h
+	src/Records.cpp
 	src/Results.cpp
 	src/Runner.cpp
+	src/World.cpp
 )
 target_include_directories(SkyrimTestFramework PUBLIC include)
 target_link_libraries(SkyrimTestFramework PUBLIC CommonLibSSE::CommonLibSSE Catch2::Catch2 PRIVATE nlohmann_json::nlohmann_json)

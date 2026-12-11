@@ -11,8 +11,14 @@ namespace SkyrimTestFramework::detail
 
 	// ---- The game ----
 
+	// Until the results are final, closes each message box as it opens, as the player would: mods open them at any time, and they pause the game.
+	void CloseMessageBoxes();
+	// On the main thread, once the game's data has loaded: the records of HUDMark and SaidMark begin.
+	void StartRecording();
 	void NewGameFromMainMenu(const std::string& a_cell);
 	void LoadGame(const std::string& a_saveWithoutExtension);
+	// Marks where the player is once the game has started, for ReturnToStart.
+	void MarkStart();
 	void OnGameLoaded(bool a_loaded);
 
 	// ---- The results file ----

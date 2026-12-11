@@ -1,7 +1,8 @@
 # Skyrim Test Framework
 
 Runs [Catch2](https://github.com/catchorg/Catch2) test cases inside Skyrim from an SKSE plugin built on CommonLibSSE-NG, and writes their results
-to a file. `launcher/Invoke-SkyrimTests.ps1` starts such a run through Mod Organizer 2 and prints the results.
+to a file. `launcher/Invoke-SkyrimTests.ps1` starts such a run through Mod Organizer 2 and prints the results; it stops a game that commits more memory
+than `-MemoryLimitGB` (24 GB).
 
 ## Setting up
 
@@ -18,13 +19,18 @@ A test is a `TEST_CASE` in any source file of the plugin, with `SkyrimTestFramew
 
 A test runs on the test thread and touches the game only in `OnMain` steps, which return what they compute; Catch2's assertions belong on the test
 thread. Each test begins with the game playing, as the test before left it, so it sets up what it needs itself. `SaveAndLoad()` saves and loads the
-test save in the middle of a test.
+test save in the middle of a test. `ReturnToStart()` brings the player back to where the run began, facing as they did then.
+
+The header also has the steps that tests share: Papyrus calls that wait for what they return, references placed in front of the player and taken
+out, the player's gold, items, statistics and quest stages, and a conversation driven as the player would. From the game's start on, the framework
+records the notifications that reach the HUD and the lines NPCs begin to say; a test reads those after a mark it takes.
 
 ## A run
 
 A run begins when the game starts and the SKSE log folder holds `<plugin>.request.json`, named after the plugin's DLL; the plugin deletes the
 request. It starts a new game from the main menu, or loads the request's save, turns saving off, runs the selected tests, writes
-`<plugin>.results.json` there and quits the game. The request's fields, all optional:
+`<plugin>.results.json` there and quits the game. From the main menu on, it closes each message box as it opens, as the player would, and answers
+one that doesn't close with its last button, which declines, as "No" does: mods open them at any time, and they pause the game. The request's fields, all optional:
 
 | Field | |
 | --- | --- |

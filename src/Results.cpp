@@ -98,8 +98,18 @@ namespace SkyrimTestFramework::detail
 				std::ofstream file(temporary, std::ios::trunc);
 				file << results.dump(2);
 			}
+			// Windows doesn't replace the file while the launcher, which reads it every 2 s, has it open.
 			std::error_code error;
-			std::filesystem::rename(temporary, path, error);
+			for (int tries = 0; tries < 50; ++tries) {
+				std::filesystem::rename(temporary, path, error);
+				if (!error) {
+					break;
+				}
+				std::this_thread::sleep_for(std::chrono::milliseconds(20));
+			}
+			if (error) {
+				logger::error("the results weren't written to {}: {}", path.string(), error.message());
+			}
 			if (final) {
 				logger::info("results: {} tests passed, {} failed, {} skipped; {} checks passed, {} failed{}", passed, failed, skipped, checksPassed,
 					checksFailed, a_stoppedBecause->empty() ? "" : std::format(" (stopped: {})", *a_stoppedBecause));

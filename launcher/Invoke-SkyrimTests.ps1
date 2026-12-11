@@ -5,7 +5,7 @@ Runs the tests of a plugin built with the Skyrim Test Framework in the game thro
 
 .DESCRIPTION
 MO2 and the game must be closed: an open MO2 refuses to run another profile. The tests run in a profile of their own, a copy of -BaseProfile with
--Mod enabled at the top of the mod list and -Esp enabled. The selected profile, and the MO2 plugins turned off for the run, are put back once MO2
+-Mod enabled at the top of the mod list, only -Mods enabled besides it if given, and -Esp enabled. The selected profile, and the MO2 plugins turned off for the run, are put back once MO2
 has closed (by the next run if MO2 stayed open). The exit code is 0 when every selected test passed.
 
 .PARAMETER MO2
@@ -17,6 +17,10 @@ The test plugin's DLL name without ".dll", which names its request, its results 
 .PARAMETER Mod
 The MO2 mod that holds the test plugin.
 
+.PARAMETER Mods
+The mods the test profile enables besides -Mod, by their names in MO2: each run turns the profile's other mods off, for a load order of known
+mods. None: the mods that -BaseProfile enabled when the profile was made.
+
 .PARAMETER Tests
 Catch2's test specs, as on its command line: a test matches all of them, and one of the alternatives that a comma separates within one; "~" excludes,
 "[tag]" matches a tag. None: every test that isn't hidden.
@@ -26,12 +30,17 @@ A save to start from instead of a new game in -Cell.
 
 .PARAMETER Minutes
 How long the run may take in the game; the plugin stops it then.
+
+.PARAMETER MemoryLimitGB
+The memory the game may commit, in GB. A game that commits more, such as one stuck in a loop that allocates, is stopped before the rest of the
+machine runs out of memory.
 #>
 param(
 	[Parameter(Mandatory)] [string]$MO2,
 	[string]$Instance = "Skyrim Special Edition",
 	[Parameter(Mandatory)] [string]$Plugin,
 	[Parameter(Mandatory)] [string]$Mod,
+	[string[]]$Mods = @(),
 	[string]$Esp,
 	[string]$TestProfile = "Skyrim Test Framework",
 	[string]$BaseProfile = "Default",
@@ -42,6 +51,7 @@ param(
 	[string]$Save,
 	[string]$Cell,
 	[int]$Minutes = 30,
+	[int]$MemoryLimitGB = 24,
 	[switch]$Resync,
 	[switch]$KeepOpen
 )
@@ -130,8 +140,22 @@ if (-not (Test-Path $TestProfileDirectory)) {
 $ModList = Join-Path $TestProfileDirectory "modlist.txt"
 $lines = @(Get-Content $ModList | Where-Object { $_ -ne "+$Mod" -and $_ -ne "-$Mod" })
 $comments = @($lines | Where-Object { $_ -match '^#' })
-$mods = @($lines | Where-Object { $_ -notmatch '^#' })
-Set-Content -Path $ModList -Value ($comments + "+$Mod" + $mods) -Encoding utf8NoBOM
+$entries = @($lines | Where-Object { $_ -notmatch '^#' })
+if ($Mods) {
+	# A line is "+name" or "-name"; separators keep their state, and the game's own files ("*name") are always on.
+	$names = @($entries | Where-Object { $_ -match '^[+-](.+)$' } | ForEach-Object { $Matches[1] })
+	$missing = @($Mods | Where-Object { $names -notcontains $_ })
+	if ($missing.Count) {
+		Write-Output "The profile '$TestProfile' has no mod $($missing -join ', ')."
+		exit 2
+	}
+	$entries = @($entries | ForEach-Object {
+		if ($_ -notmatch '^[+-](.+)$' -or $Matches[1].EndsWith('_separator')) { $_ }
+		elseif ($Mods -contains $Matches[1]) { "+" + $Matches[1] }
+		else { "-" + $Matches[1] }
+	})
+}
+Set-Content -Path $ModList -Value ($comments + "+$Mod" + $entries) -Encoding utf8NoBOM
 if ($Esp) {
 	Set-PluginLine (Join-Path $TestProfileDirectory "plugins.txt") "*$Esp" $Esp
 	Set-PluginLine (Join-Path $TestProfileDirectory "loadorder.txt") $Esp ""
@@ -160,14 +184,25 @@ Write-Output "Started the game in '$TestProfile' at $($started.ToString('HH:mm:s
 
 $deadline = $started.AddMinutes($Minutes + 5)
 $seenGame = $false
+$peakMemory = [long]0
 while ((Get-Date) -lt $deadline) {
-	Start-Sleep -Seconds 5
+	Start-Sleep -Seconds 2
 	if ((Read-Results).finished) { break }
 	$running = Get-Process -Name SkyrimSE -ErrorAction SilentlyContinue
-	if ($running) { $seenGame = $true }
+	if ($running) {
+		$seenGame = $true
+		$committed = ($running | Measure-Object -Property PrivateMemorySize64 -Sum).Sum
+		$peakMemory = [Math]::Max($peakMemory, $committed)
+		if ($committed -gt $MemoryLimitGB * 1GB) {
+			$running | Stop-Process -Force
+			Write-Output ("The game committed {0:N1} GB, more than -MemoryLimitGB {1}: stopped it." -f ($committed / 1GB), $MemoryLimitGB)
+			break
+		}
+	}
 	elseif ($seenGame) { Start-Sleep -Seconds 5; break }  # the game ended before the run
 	elseif ((Get-Date) -gt $started.AddMinutes(3)) { Write-Output "The game didn't start within 3 minutes."; break }
 }
+if ($peakMemory) { Write-Output ("The game committed at most {0:N1} GB." -f ($peakMemory / 1GB)) }
 
 if (-not $KeepOpen) {
 	$end = (Get-Date).AddMinutes(2)

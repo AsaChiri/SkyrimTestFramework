@@ -7,6 +7,8 @@ namespace SkyrimTestFramework
 	{
 		std::atomic<std::uint32_t> gamesLoaded = 0;
 		std::atomic_bool lastLoadSucceeded = false;
+		// A marker where the player was once the game had started, facing as they did. The game keeps it in its saves, the test save too.
+		std::atomic<RE::FormID> startMarker = 0;
 
 		void AllowSaving(bool a_allowed)
 		{
@@ -56,8 +58,26 @@ namespace SkyrimTestFramework
 			return std::format("(no _root.MessageMenu.MessageText; _root has{})", names);
 		}
 
+		// The labels of the open box's buttons, in order; a label the movie doesn't hold is empty.
+		std::vector<std::string> ButtonLabels()
+		{
+			const auto menu = RE::UI::GetSingleton()->GetMenu(RE::MessageBoxMenu::MENU_NAME);
+			RE::GFxValue buttons;
+			if (!menu || !menu->uiMovie || !menu->uiMovie->GetVariable(&buttons, "_root.MessageMenu.MessageButtons") || !buttons.IsArray()) {
+				return {};
+			}
+			std::vector<std::string> labels;
+			for (std::uint32_t i = 0; i < buttons.GetArraySize(); ++i) {
+				RE::GFxValue button, field, label;
+				const bool found = buttons.GetElement(i, &button) && button.IsObject() && button.GetMember("ButtonText", &field) && field.IsObject() &&
+								   field.GetMember("text", &label) && label.IsString();
+				labels.emplace_back(found ? label.GetString() : "");
+			}
+			return labels;
+		}
+
 		// As a click on it does: the box's movie calls the menu's buttonPress with the button's index.
-		bool PressFirstButton()
+		bool PressButton(std::uint32_t a_index)
 		{
 			const auto menu = RE::UI::GetSingleton()->GetMenu(RE::MessageBoxMenu::MENU_NAME);
 			if (!menu) {
@@ -78,7 +98,7 @@ namespace SkyrimTestFramework
 			if (!find.buttonPress) {
 				return false;
 			}
-			const RE::GFxValue index(0.0);
+			const RE::GFxValue index(static_cast<double>(a_index));
 			find.buttonPress(RE::FxDelegateArgs(RE::GFxValue(), menu.get(), menu->uiMovie.get(), &index, 1));
 			return true;
 		}
@@ -150,33 +170,13 @@ namespace SkyrimTestFramework
 
 	void WaitUntilPlaying(Clock::duration a_timeout)
 	{
-		auto closed = std::make_shared<int>(0);
-		auto answered = std::make_shared<int>(0);
-		auto texts = std::make_shared<std::set<std::string>>();
 		const bool playing = WaitOnMain(
-			[closed, answered, texts] {
+			[] {
 				auto* ui = RE::UI::GetSingleton();
-				if (ui->IsMenuOpen(RE::MessageBoxMenu::MENU_NAME)) {
-					// A box that hiding didn't close waits for an answer.
-					if (!texts->insert(MessageBoxText()).second && PressFirstButton()) {
-						++*answered;
-					} else {
-						RE::UIMessageQueue::GetSingleton()->AddMessage(RE::MessageBoxMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide, nullptr);
-						++*closed;
-					}
-					return false;
-				}
 				const auto* player = Player();
 				return !ui->GameIsPaused() && !ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) && player && player->Is3DLoaded();
 			},
 			a_timeout);
-		if (*closed || *answered) {
-			std::string shown;
-			for (const auto& text : *texts) {
-				shown += std::format("{}{}", shown.empty() ? "" : " | ", text);
-			}
-			logger::info("closed {} message boxes and answered {} with their first button: {}", *closed, *answered, shown);
-		}
 		if (!playing) {
 			throw Failure(std::format("the game didn't start playing ({})", OnMain([] { return GameState(); })));
 		}
@@ -186,7 +186,7 @@ namespace SkyrimTestFramework
 	{
 		DeleteTestSave();
 		logger::info("saving into {}", TestSaveFile("ess").string());
-		WaitUntilPlaying(1min);  // the game doesn't save while a message box, which a mod can open at any time, is open
+		WaitUntilPlaying(1min);  // the game doesn't save while a menu pauses it
 		AllowSaving(true);
 		const auto state = OnMain([] {
 			auto* saves = RE::BGSSaveLoadManager::GetSingleton();
@@ -210,6 +210,34 @@ namespace SkyrimTestFramework
 		DeleteTestSave();
 	}
 
+	void ReturnToStart()
+	{
+		WaitUntilPlaying(1min);
+		const auto marker = startMarker.load();
+		const bool found = OnMain([marker] {
+			auto* ref = RE::TESForm::LookupByID<RE::TESObjectREFR>(marker);
+			if (ref) {
+				Player()->MoveTo(ref);
+			}
+			return ref != nullptr;
+		});
+		if (!found) {
+			throw Failure(std::format("the start of the run, marked by {:X}, is gone", marker));
+		}
+		const bool back = WaitOnMain(
+			[marker] {
+				const auto* ref = RE::TESForm::LookupByID<RE::TESObjectREFR>(marker);
+				const auto* player = Player();
+				auto* ui = RE::UI::GetSingleton();
+				return ref && player->Is3DLoaded() && !ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) && player->GetParentCell() == ref->GetParentCell() &&
+					   player->GetPosition().GetDistance(ref->GetPosition()) < 10.0f;
+			},
+			1min);
+		if (!back) {
+			throw Failure("the player didn't get back to the start of the run");
+		}
+	}
+
 	void GodMode()
 	{
 		OnMain([] {
@@ -222,6 +250,34 @@ namespace SkyrimTestFramework
 
 	namespace detail
 	{
+		void CloseMessageBoxes()
+		{
+			std::thread([] {
+				while (!ResultsFinal()) {
+					SKSE::GetTaskInterface()->AddTask([] {
+						// The texts of the boxes hidden, on the main thread: a box that hiding didn't close waits for an answer. Its last button declines,
+						// as "No" does in the game's boxes.
+						static std::set<std::string> hidden;
+						if (!RE::UI::GetSingleton()->IsMenuOpen(RE::MessageBoxMenu::MENU_NAME)) {
+							return;
+						}
+						const auto text = MessageBoxText();
+						if (hidden.insert(text).second) {
+							RE::UIMessageQueue::GetSingleton()->AddMessage(RE::MessageBoxMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+							logger::info("hid a message box: {}", text);
+							return;
+						}
+						const auto labels = ButtonLabels();
+						const auto last = labels.empty() ? 0 : static_cast<std::uint32_t>(labels.size() - 1);
+						if (PressButton(last)) {
+							logger::info("answered a message box with its last button, {} '{}': {}", last, labels.empty() ? "" : labels.back(), text);
+						}
+					});
+					std::this_thread::sleep_for(250ms);
+				}
+			}).detach();
+		}
+
 		void NewGameFromMainMenu(const std::string& a_cell)
 		{
 			logger::info("a new game in {}", a_cell);
@@ -251,6 +307,23 @@ namespace SkyrimTestFramework
 			}
 			std::this_thread::sleep_for(5s);
 			PlayingWithoutSaving(10min);
+		}
+
+		void MarkStart()
+		{
+			constexpr RE::FormID kXMarker = 0x3B;
+			startMarker = OnMain([] {
+				auto* player = Player();
+				const auto marker = player->PlaceObjectAtMe(RE::TESForm::LookupByID<RE::TESBoundObject>(kXMarker), true);
+				if (!marker) {
+					return RE::FormID{ 0 };
+				}
+				marker->data.angle = player->data.angle;
+				return marker->GetFormID();
+			});
+			if (!startMarker) {
+				throw Failure("the start of the run couldn't be marked");
+			}
 		}
 
 		void OnGameLoaded(bool a_loaded)
