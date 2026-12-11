@@ -32,7 +32,8 @@ request. It starts a new game from the main menu, or loads the request's save, t
 `<plugin>.results.json` there and quits the game. From the main menu on, it closes each message box as it opens, as the player would, and answers
 one that doesn't close with its last button, which declines, as "No" does: mods open them at any time, and they pause the game. While it loads a
 save, it answers with the first button, which goes on, as when the game asks whether to load a save with mods. Until the run
-ends, it keeps the display on and the computer awake, as the game draws a frame only every few seconds while the display is off. The request's
+ends, it keeps the display on and the computer awake, as the game draws a frame only every few seconds while the display is off, and turns
+`bAlwaysActive` on, as the game otherwise stops while another window is active. The request's
 fields, all optional:
 
 | Field | |

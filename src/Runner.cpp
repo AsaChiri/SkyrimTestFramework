@@ -195,6 +195,12 @@ namespace SkyrimTestFramework
 			// The display stays on and the computer awake while this thread runs: with the display off, the game draws a frame every few
 			// seconds, and its time nearly stops.
 			SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+			// The game runs while its window isn't active: otherwise, once another window is activated, its main loop only waits.
+			if (auto* alwaysActive = RE::GetINISetting("bAlwaysActive:General")) {
+				alwaysActive->SetBool(true);
+			} else {
+				logger::warn("the game has no setting bAlwaysActive: it stops while its window isn't active");
+			}
 			try {
 				Catch::Session session;
 				ThrowStartupErrors();
