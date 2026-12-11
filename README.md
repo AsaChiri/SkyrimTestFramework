@@ -30,7 +30,8 @@ records the notifications that reach the HUD and the lines NPCs begin to say; a 
 A run begins when the game starts and the SKSE log folder holds `<plugin>.request.json`, named after the plugin's DLL; the plugin deletes the
 request. It starts a new game from the main menu, or loads the request's save, turns saving off, runs the selected tests, writes
 `<plugin>.results.json` there and quits the game. From the main menu on, it closes each message box as it opens, as the player would, and answers
-one that doesn't close with its last button, which declines, as "No" does: mods open them at any time, and they pause the game. Until the run
+one that doesn't close with its last button, which declines, as "No" does: mods open them at any time, and they pause the game. While it loads a
+save, it answers with the first button, which goes on, as when the game asks whether to load a save with mods. Until the run
 ends, it keeps the display on and the computer awake, as the game draws a frame only every few seconds while the display is off. The request's
 fields, all optional:
 

@@ -7,6 +7,8 @@ namespace SkyrimTestFramework
 	{
 		std::atomic<std::uint32_t> gamesLoaded = 0;
 		std::atomic_bool lastLoadSucceeded = false;
+		// Whether a save the framework loads is loading: the game may ask first whether to go on, as about mods and achievements.
+		std::atomic_bool loadingSave = false;
 		// A marker where the player was once the game had started, facing as they did. The game keeps it in its saves, the test save too.
 		std::atomic<RE::FormID> startMarker = 0;
 
@@ -256,12 +258,19 @@ namespace SkyrimTestFramework
 				while (!ResultsFinal()) {
 					SKSE::GetTaskInterface()->AddTask([] {
 						// The texts of the boxes hidden, on the main thread: a box that hiding didn't close waits for an answer. Its last button declines,
-						// as "No" does in the game's boxes.
+						// as "No" does in the game's boxes; while the framework loads a save, its first goes on.
 						static std::set<std::string> hidden;
 						if (!RE::UI::GetSingleton()->IsMenuOpen(RE::MessageBoxMenu::MENU_NAME)) {
 							return;
 						}
 						const auto text = MessageBoxText();
+						if (loadingSave) {
+							const auto labels = ButtonLabels();
+							if (PressButton(0)) {
+								logger::info("answered a message box with its first button, 0 '{}', loading a save: {}", labels.empty() ? "" : labels.front(), text);
+							}
+							return;
+						}
 						if (hidden.insert(text).second) {
 							RE::UIMessageQueue::GetSingleton()->AddMessage(RE::MessageBoxMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide, nullptr);
 							logger::info("hid a message box: {}", text);
@@ -298,11 +307,14 @@ namespace SkyrimTestFramework
 		{
 			logger::info("loading the save {}", a_saveWithoutExtension);
 			const auto before = gamesLoaded.load();
+			loadingSave = true;
 			OnMain([a_saveWithoutExtension] {
 				RE::BGSSaveLoadManager::GetSingleton()->Load(a_saveWithoutExtension.c_str(), false);  // false: no question about missing plugins
 				return true;
 			});
-			if (!WaitFor([before] { return gamesLoaded > before; }, 5min) || !lastLoadSucceeded) {
+			const bool loaded = WaitFor([before] { return gamesLoaded > before; }, 5min);
+			loadingSave = false;
+			if (!loaded || !lastLoadSucceeded) {
 				throw Failure(std::format("the save {} didn't load", a_saveWithoutExtension));
 			}
 			std::this_thread::sleep_for(5s);
